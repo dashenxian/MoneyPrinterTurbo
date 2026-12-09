@@ -1343,7 +1343,7 @@ def _render_task_table(filtered_tasks, key_prefix):
                 key=f"task_row_{key_prefix}_{safe_task_key}", border=True
             ):
                 row_cols = st.columns(
-                    [1.1, 1.7, 3.0, 0.8, 1.6],
+                    [1.1, 1.7, 2.7, 0.8, 2.0],
                     vertical_alignment="center",
                 )
                 row_cols[0].write(_task_state_label(task["state"], has_video))
@@ -1352,7 +1352,7 @@ def _render_task_table(filtered_tasks, key_prefix):
                 row_cols[3].write(f"{task['progress']}%")
 
                 action_cols = row_cols[4].columns(
-                    4,
+                    5,
                     vertical_alignment="center",
                     gap="small",
                 )
@@ -1392,6 +1392,18 @@ def _render_task_table(filtered_tasks, key_prefix):
                         _queue_task_restore(task_id)
 
                 with action_cols[3]:
+                    publish_label = "发布"
+                    if st.button(
+                        publish_label,
+                        key=f"publish_task_{key_prefix}_{task_id}",
+                        use_container_width=True,
+                        icon=":material/publish:",
+                        help="在主页面打开此视频进行多平台发布或再次发布",
+                        disabled=is_processing or not has_video,
+                    ):
+                        _open_task_for_publish(task_id)
+
+                with action_cols[4]:
                     delete_label = tr("Delete Task")
                     delete_help = (
                         f"{delete_label} ({tr('Task Status Processing')})"
@@ -2267,6 +2279,14 @@ def _render_generation_task_snapshot(task_id, task):
                             on_click="ignore",
                             use_container_width=True,
                         )
+            try:
+                from webui import aitoearn_panel
+
+                aitoearn_panel.render_aitoearn_push_panel(
+                    task_id=task_id, task=task, available_videos=available_videos
+                )
+            except Exception as a2e_exc:
+                logger.warning(f"failed to render AiToEarn push panel: {a2e_exc}")
     except Exception as exc:
         logger.exception(
             f"failed to render generated video preview: task_id={task_id}, "
@@ -2320,6 +2340,56 @@ def _render_running_generation_task(task_id):
             st.rerun(scope="app")
 
 
+def _open_task_for_publish(task_id):
+    """从任务管理载入历史任务到主页面统一的生成结果与发布区。"""
+    st.session_state["current_generation_task_id"] = str(task_id)
+    # 标记已处理完成事件，避免载入历史任务时重复弹出本地文件夹。
+    st.session_state["handled_generation_task_id"] = str(task_id)
+    st.query_params["generation_task"] = str(task_id)
+    st.session_state["task_manager_popover_nonce"] = (
+        int(st.session_state.get("task_manager_popover_nonce", 0)) + 1
+    )
+    st.rerun(scope="app")
+
+
+def _load_historical_task_snapshot(task_id):
+    """服务端重启后内存状态清空时，从 storage/tasks/<task_id> 还原已完成任务快照。"""
+    import glob
+
+    tasks_root = os.path.realpath(utils.task_dir())
+    task_path = os.path.realpath(os.path.join(tasks_root, str(task_id)))
+    try:
+        if os.path.commonpath([tasks_root, task_path]) != tasks_root:
+            return None
+    except ValueError:
+        return None
+    if not os.path.isdir(task_path):
+        return None
+
+    final_files = sorted(glob.glob(os.path.join(task_path, "final-*.mp4")))
+    final_files = [
+        f for f in final_files if os.path.isfile(f) and os.path.getsize(f) > 0
+    ]
+    if not final_files:
+        return None
+
+    script_data = _safe_load_task_script(task_path)
+    raw_params = script_data.get("params") if isinstance(script_data.get("params"), dict) else {}
+    video_subject = str(raw_params.get("video_subject") or "").strip()
+    video_script = str(
+        script_data.get("script") or raw_params.get("video_script") or ""
+    ).strip()
+
+    return {
+        "task_id": str(task_id),
+        "state": const.TASK_STATE_COMPLETE,
+        "progress": 100,
+        "videos": final_files,
+        "video_subject": video_subject,
+        "script": video_script,
+    }
+
+
 def _render_current_generation_task():
     """在生成按钮下方恢复当前页面最近提交任务的可查询 UI。"""
     task_id = _current_generation_task_id()
@@ -2337,6 +2407,11 @@ def _render_current_generation_task():
         return
 
     if not task and not webui_task.is_generation_active(task_id):
+        historical_task = _load_historical_task_snapshot(task_id)
+        if historical_task:
+            st.session_state["handled_generation_task_id"] = str(task_id)
+            _render_generation_task_snapshot(task_id, historical_task)
+            return
         st.warning(tr("Generation Task Unavailable"))
         return
     state = _normalize_task_state((task or {}).get("state"))
@@ -4438,6 +4513,19 @@ def _render_settings_dialog():
 
         with publish_config_panel:
             if publish_config_panel.open:
+                try:
+                    from webui import aitoearn_panel
+
+                    aitoearn_panel.render_aitoearn_settings(
+                        app_settings=app_settings,
+                        save_settings_change=_save_settings_change,
+                        set_runtime_config=_set_runtime_config,
+                    )
+                except Exception as a2e_cfg_exc:
+                    logger.warning(f"failed to render AiToEarn settings: {a2e_cfg_exc}")
+
+                st.divider()
+                st.subheader("Upload-Post")
                 st.write(
                     tr(
                         "Automatically publish generated videos to social media using upload-post.com"

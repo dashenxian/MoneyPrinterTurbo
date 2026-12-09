@@ -587,14 +587,6 @@ brocoding_api_key = ""
 brocoding_base_url = ""
 brocoding_model_name = ""
 
-# Inference.net OpenAI-compatible inference API (DeepSeek, Kimi, GLM, Qwen, Llama, and more).
-# API key: https://inference.net/dashboard/api-keys
-# Model list: https://inference.net/models
-# Docs: https://inference.net/docs
-inference_net_api_key = ""
-inference_net_base_url = ""
-inference_net_model_name = ""
-
 # OpenAI or another OpenAI Chat Completions-compatible provider.
 # API key: https://platform.openai.com/api-keys
 openai_api_key = ""
@@ -866,6 +858,31 @@ upload_post_youtube_made_for_kids = false
 # rejected.
 # Cross-post jobs run in the current process and are not resumed after restart.
 upload_post_max_pending_tasks = 10
+
+# AiToEarn independent multi-platform publishing hub (https://github.com/yikart/AiToEarn)
+# Supports 14+ CN & Global platforms via Relay OAuth, Draft Box review, and Publishing Calendar.
+aitoearn_enabled = false
+# Default / Global AiToEarn API base URL (e.g., https://aitoearn.ai/api or self-hosted http://localhost:8000)
+aitoearn_api_base_url = "https://aitoearn.ai/api"
+aitoearn_web_url = "https://aitoearn.ai"
+aitoearn_api_key = ""
+# Optional dedicated China Relay AiToEarn instance (e.g., https://aitoearn.cn/api)
+# Leave blank to route all platforms through the default endpoint above.
+aitoearn_cn_api_base_url = ""
+aitoearn_cn_web_url = ""
+aitoearn_cn_api_key = ""
+# Default publish mode: "immediate" (publish right away), "schedule" (scheduled time), or "draft" (save to draft box)
+aitoearn_default_mode = "immediate"
+# Default future publish datetime in ISO-8601 with local timezone (e.g. "2026-12-10T18:00:00+08:00")
+aitoearn_schedule_at = ""
+# Default target accounts configured in WebUI (list of {account_id, platform, region, nickname})
+aitoearn_default_accounts = []
+# Optional default draft group ID; if empty, auto-selects AiToEarn's default group
+aitoearn_default_group_id = ""
+# Automatically publish/schedule/save draft after video generation completes
+aitoearn_auto_publish = false
+aitoearn_auto_push_draft = false
+aitoearn_timeout_seconds = 120
 
 # =============================================================================
 # Whisper Subtitles / Whisper 字幕

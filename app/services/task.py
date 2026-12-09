@@ -2158,6 +2158,40 @@ def _run_pipeline(
         task_id, state=const.TASK_STATE_COMPLETE, progress=100, **kwargs
     )
 
+    # 可选：按 MPT 设置面板中的默认发布策略（马上发布 / 定时发布 / 存草稿箱）自动执行
+    try:
+        from app.services.publisher import aitoearn_publisher
+
+        if aitoearn_publisher.is_configured() and aitoearn_publisher.auto_publish and final_video_paths:
+            def _auto_publish_aitoearn():
+                for vpath in list(final_video_paths):
+                    try:
+                        results = aitoearn_publisher.auto_publish_video(
+                            video_path=vpath,
+                            title=params.video_subject or "",
+                            desc=(video_script or "")[:500],
+                            topics=list(video_terms or [])[:5],
+                            task_id=task_id,
+                        )
+                        for res in results:
+                            logger.info(
+                                f"auto published video via AiToEarn: task_id={task_id}, "
+                                f"mode={res.mode}, region={res.region}, "
+                                f"flow_id={res.flow_id}, draft_id={res.draft_id}"
+                            )
+                    except Exception as push_exc:
+                        logger.warning(
+                            f"auto publish via AiToEarn failed: task_id={task_id}, error={push_exc}"
+                        )
+
+            threading.Thread(
+                target=_auto_publish_aitoearn,
+                name=f"aitoearn-publish-{task_id}",
+                daemon=True,
+            ).start()
+    except Exception as exc:
+        logger.warning(f"failed to schedule AiToEarn auto publish: {exc}")
+
     if should_cross_post:
         scheduling_error = _schedule_cross_post(
             task_id=task_id,
