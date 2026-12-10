@@ -114,3 +114,57 @@ def pick_directory(current: Path) -> str:
         capture_output=True, encoding="utf-8", **options,
     )
     return result.stdout.rstrip("\r\n") if result.returncode == 0 else ""
+
+
+def pick_save_file(
+    default_name: str,
+    initial_dir: Path | None = None,
+    file_filter: str = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+) -> str:
+    """弹出系统原生「另存为」文件对话框，返回用户选择的完整保存路径；取消则返回空字符串。"""
+    start_dir = str(initial_dir or Path.home() / "Desktop")
+    if sys.platform == "darwin":
+        command = [
+            "/usr/bin/osascript", "-e", "on run argv",
+            "-e", 'return POSIX path of (choose file name default name (item 1 of argv) default location (POSIX file (item 2 of argv)))',
+            "-e", "end run", default_name, start_dir,
+        ]
+    elif sys.platform == "win32":
+        script = """
+        Add-Type -AssemblyName System.Windows.Forms
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
+        $owner = New-Object Windows.Forms.Form
+        $owner.TopMost = $true
+        $owner.StartPosition = 'CenterScreen'
+        $dialog = New-Object Windows.Forms.SaveFileDialog
+        try {
+            $dialog.FileName = $env:MPT_SAVE_FILE_NAME
+            $dialog.Filter = $env:MPT_SAVE_FILE_FILTER
+            $dialog.OverwritePrompt = $true
+            if ($env:MPT_SAVE_START_DIR -and (Test-Path -LiteralPath $env:MPT_SAVE_START_DIR)) {
+                $dialog.InitialDirectory = $env:MPT_SAVE_START_DIR
+            }
+            if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::WriteLine($dialog.FileName) }
+        } finally {
+            $dialog.Dispose()
+            $owner.Dispose()
+        }
+        """
+        command = ["powershell.exe", "-NoProfile", "-STA", "-Command", script]
+    else:
+        default_path = str((Path(start_dir) / default_name))
+        command = [
+            "zenity", "--file-selection", "--save", "--confirm-overwrite",
+            f"--filename={default_path}",
+        ]
+    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    env = {
+        **os.environ,
+        "MPT_SAVE_FILE_NAME": default_name,
+        "MPT_SAVE_FILE_FILTER": file_filter,
+        "MPT_SAVE_START_DIR": start_dir,
+    }
+    result = subprocess.run(
+        command, env=env, capture_output=True, encoding="utf-8", **options,
+    )
+    return result.stdout.rstrip("\r\n") if result.returncode == 0 else ""

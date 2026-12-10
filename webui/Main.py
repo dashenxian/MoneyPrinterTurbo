@@ -319,7 +319,14 @@ CREDENTIAL_COMPANION_KEYS = {
 }
 
 NON_LLM_COMPANION_KEYS = {
-    "app": ("upload_post_username",)
+    "app": (
+        "upload_post_username",
+        "aitoearn_api_base_url",
+        "aitoearn_web_url",
+        "aitoearn_cn_api_base_url",
+        "aitoearn_cn_web_url",
+        "aitoearn_default_group_id",
+    )
 }
 # 同一个密钥在不同面板可能使用各自的控件 key：音频面板直接编辑 Gemini 和
 # MiMo 的 LLM 密钥。恢复备份时必须清除每一个别名，否则遗留的旧值
@@ -3345,17 +3352,37 @@ def _render_settings_transfer(params):
         preset_payload = _build_settings_preset_payload(
             params.model_dump(mode="json"), config.project_version
         )
-        st.download_button(
-            tr("Export Settings"),
-            data=json.dumps(preset_payload, ensure_ascii=False, indent=2).encode(
-                "utf-8"
-            ),
-            file_name=SETTINGS_PRESET_FILE_NAME,
-            mime="application/json",
-            use_container_width=True,
-            key="export_settings_preset_button",
-            icon=":material/download:",
+        preset_bytes = json.dumps(preset_payload, ensure_ascii=False, indent=2).encode(
+            "utf-8"
         )
+        if is_desktop and desktop_storage.can_pick_directory():
+            if st.button(
+                tr("Export Settings"),
+                use_container_width=True,
+                key="export_settings_preset_button",
+                icon=":material/download:",
+            ):
+                save_path = desktop_storage.pick_save_file(
+                    SETTINGS_PRESET_FILE_NAME, initial_dir=paths.storage_root()
+                )
+                if save_path:
+                    try:
+                        Path(save_path).write_bytes(preset_bytes)
+                        st.success(f"{tr('Export Settings')}: {save_path}")
+                    except OSError as exc:
+                        logger.warning(f"failed to export settings preset: {exc}")
+                        st.error(str(exc))
+        else:
+            st.download_button(
+                tr("Export Settings"),
+                data=preset_bytes,
+                file_name=SETTINGS_PRESET_FILE_NAME,
+                mime="application/json",
+                use_container_width=True,
+                key="export_settings_preset_button",
+                icon=":material/download:",
+                on_click="ignore",
+            )
         uploaded_preset = st.file_uploader(
             tr("Import Settings"),
             type=["json"],
@@ -3399,18 +3426,39 @@ def _render_key_backup_settings(panel):
         )
         backup_key_count = _count_backup_keys(backup_payload["keys"])
         st.caption(tr("Key Backup Summary").format(count=backup_key_count))
-        st.download_button(
-            tr("Export Keys"),
-            data=json.dumps(backup_payload, ensure_ascii=False, indent=2).encode(
-                "utf-8"
-            ),
-            file_name=KEY_BACKUP_FILE_NAME,
-            mime="application/json",
-            disabled=backup_key_count == 0,
-            use_container_width=True,
-            key="export_key_backup_button",
-            icon=":material/download:",
+        backup_bytes = json.dumps(backup_payload, ensure_ascii=False, indent=2).encode(
+            "utf-8"
         )
+        if is_desktop and desktop_storage.can_pick_directory():
+            if st.button(
+                tr("Export Keys"),
+                disabled=backup_key_count == 0,
+                use_container_width=True,
+                key="export_key_backup_button",
+                icon=":material/download:",
+            ):
+                save_path = desktop_storage.pick_save_file(
+                    KEY_BACKUP_FILE_NAME, initial_dir=paths.storage_root()
+                )
+                if save_path:
+                    try:
+                        Path(save_path).write_bytes(backup_bytes)
+                        st.success(f"{tr('Export Keys')}: {save_path}")
+                    except OSError as exc:
+                        logger.warning(f"failed to export key backup: {exc}")
+                        st.error(str(exc))
+        else:
+            st.download_button(
+                tr("Export Keys"),
+                data=backup_bytes,
+                file_name=KEY_BACKUP_FILE_NAME,
+                mime="application/json",
+                disabled=backup_key_count == 0,
+                use_container_width=True,
+                key="export_key_backup_button",
+                icon=":material/download:",
+                on_click="ignore",
+            )
 
         uploaded_backup = st.file_uploader(
             tr("Import Keys"),
