@@ -50,7 +50,7 @@ jobs:
           elif [[ -n "${{ inputs.version_label }}" ]]; then
             VER="${{ inputs.version_label }}"
           else
-            PY_VER="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
+            PY_VER="$(python3 -c "import re; m = re.search(r'^version\s*=\s*\"([^\"]+)\"', open('pyproject.toml', encoding='utf-8').read(), re.M); print(m.group(1))")"
             VER="v${PY_VER}"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
@@ -111,12 +111,12 @@ jobs:
           $ver = '${{ needs.prepare.outputs.version }}'
           $outDir = Join-Path $env:RUNNER_TEMP 'release-out'
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          $srcZip = 'storage\desktop\windows-x64\dist\MoneyPrinterTurbo-windows-x64.zip'
-          if (-not (Test-Path $srcZip)) {
-            throw "Expected archive not found: $srcZip"
+          $srcZip = Get-ChildItem -Path 'storage\desktop\windows-x64\dist' -Recurse -Filter 'MoneyPrinterTurbo-windows-x64.zip' | Select-Object -First 1
+          if (-not $srcZip) {
+            throw "Expected archive MoneyPrinterTurbo-windows-x64.zip not found under storage\desktop\windows-x64\dist"
           }
           $dstZip = Join-Path $outDir "MoneyPrinterTurbo-${ver}-windows-x64.zip"
-          Copy-Item -LiteralPath $srcZip -Destination $dstZip -Force
+          Copy-Item -LiteralPath $srcZip.FullName -Destination $dstZip -Force
           Get-Item $dstZip | Select-Object Name, Length
 
       - name: Upload Windows artifact
@@ -140,9 +140,13 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install Tauri CLI v2
-        uses: taiki-e/install-action@v2
-        with:
-          tool: tauri-cli@2
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v cargo-tauri >/dev/null 2>&1; then
+            cargo install tauri-cli --version "^2" --locked
+          fi
+          cargo tauri --version
 
       - name: Cache Cargo build artifacts
         uses: Swatinem/rust-cache@v2

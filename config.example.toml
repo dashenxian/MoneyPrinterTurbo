@@ -836,8 +836,8 @@ max_queued_tasks = 100
 
 # Inference.net
 inference_net_api_key = ""
-inference_net_base_url = "https://api.inference.net/v1"
-inference_net_model_name = "deepseek-v4.1-flash"
+inference_net_base_url = ""
+inference_net_model_name = ""
 
 # Upload-Post can publish generated videos to TikTok, Instagram, and YouTube.
 # Create an account and API key at https://upload-post.com/
