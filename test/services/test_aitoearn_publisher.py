@@ -3,57 +3,16 @@
 import json
 import os
 import tempfile
-import types
 import unittest
-import sys
 
-
-# Allow running tests even in minimal Python environments where optional
-# MoneyPrinterTurbo runtime dependencies (loguru, toml, requests) may not be installed.
-def _install_minimal_stubs_if_needed():
-    if "loguru" not in sys.modules:
-        class _DummyLogger:
-            def info(self, *a, **kw): pass
-            def warning(self, *a, **kw): pass
-            def error(self, *a, **kw): pass
-            def debug(self, *a, **kw): pass
-
-        mod = types.ModuleType("loguru")
-        mod.logger = _DummyLogger()
-        sys.modules["loguru"] = mod
-
-    if "requests" not in sys.modules:
-        mod = types.ModuleType("requests")
-
-        class RequestException(Exception):
-            pass
-
-        class Session:
-            pass
-
-        mod.RequestException = RequestException
-        mod.Session = Session
-        sys.modules["requests"] = mod
-
-    if "app.config" not in sys.modules:
-        cfg_pkg = types.ModuleType("app.config")
-        cfg_mod = types.ModuleType("app.config.config")
-        cfg_mod.app = {}
-        cfg_pkg.config = cfg_mod
-        sys.modules["app.config"] = cfg_pkg
-        sys.modules["app.config.config"] = cfg_mod
-
-
-_install_minimal_stubs_if_needed()
-
-from app.services.publisher.aitoearn import (  # noqa: E402
+from app.services.publisher.aitoearn import (
     AiToEarnPublisher,
     clean_topics,
     format_body_with_topics,
     infer_region_for_platform,
     normalize_platform,
 )
-from app.services.publisher.base import PublisherError  # noqa: E402
+from app.services.publisher.base import PublisherError
 
 
 class _FakeResponse:
